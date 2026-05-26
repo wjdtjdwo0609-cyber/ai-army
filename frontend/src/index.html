@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Army — Dashboard</title>
+<style>
+  :root { --bg-primary:#0a0a0f;--bg-secondary:#111118;--bg-card:#1a1a24;--border:#2a2a35;--text-primary:#e0e0e0;--text-secondary:#888;--text-muted:#555;--accent-blue:#3b82f6;--accent-green:#22c55e;--accent-yellow:#f59e0b;--accent-purple:#8b5cf6;--accent-red:#ef4444; }
+  .light { --bg-primary:#f8f9fa;--bg-secondary:#fff;--bg-card:#f0f1f3;--border:#dee2e6;--text-primary:#212529;--text-secondary:#6c757d;--text-muted:#adb5bd; }
+  *{margin:0;padding:0;box-sizing:border-box} body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg-primary);color:var(--text-primary)}
+  .app{display:grid;grid-template-columns:250px 1fr 400px;grid-template-rows:50px 1fr auto;height:100vh}
+  .app.preview-wide{grid-template-columns:250px 1fr 55%}
+  .topbar{grid-column:1/-1;background:var(--bg-secondary);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 14px;gap:8px}
+  .topbar h1{font-size:15px;font-weight:700;white-space:nowrap}
+  .mode-select{background:var(--bg-card);border:1px solid var(--border);border-radius:5px;padding:3px 6px;color:var(--text-primary);font-size:11px;cursor:pointer}
+  .topbar .controls{margin-left:auto;display:flex;gap:6px;align-items:center}
+  .ctrl-btn{background:var(--bg-card);border:1px solid var(--border);border-radius:5px;padding:3px 9px;font-size:11px;color:var(--text-secondary);cursor:pointer;white-space:nowrap}
+  .ctrl-btn:hover{border-color:var(--accent-blue);color:var(--text-primary)}
+  .ctrl-btn.github{border-color:var(--accent-purple);color:var(--accent-purple)}
+  .pause-btn{font-size:13px;min-width:32px;text-align:center}
+  .status-text{font-size:10px;color:var(--text-muted)}
+  .dot{width:7px;height:7px;border-radius:50%;display:inline-block} .dot.green{background:var(--accent-green)} .dot.yellow{background:var(--accent-yellow);animation:pulse 1.5s infinite} .dot.gray{background:var(--text-muted)}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+  .sidebar{background:var(--bg-secondary);border-right:1px solid var(--border);padding:10px;overflow-y:auto}
+  .sidebar h2{font-size:9px;text-transform:uppercase;letter-spacing:1.5px;color:var(--text-muted);margin:10px 0 6px;font-weight:600}
+  .agent-card{background:var(--bg-card);border:1px solid var(--border);border-radius:7px;padding:8px;margin-bottom:5px}
+  .agent-card.thinking{border-color:var(--accent-yellow)} .agent-card.active{border-color:var(--accent-green)}
+  .agent-card .ah{display:flex;align-items:center;gap:6px;margin-bottom:3px}
+  .agent-card .aa{width:26px;height:26px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:10px;color:#fff;font-weight:700}
+  .aa.pm{background:var(--accent-blue)} .aa.architect{background:var(--accent-purple)} .aa.developer{background:var(--accent-green)} .aa.qa{background:var(--accent-yellow)}
+  .agent-card .an{font-weight:600;font-size:12px} .agent-card .ar{font-size:10px;color:var(--text-secondary)}
+  .agent-card .am{display:flex;justify-content:space-between;align-items:center;margin-top:3px}
+  .agent-card .as{font-size:9px;display:flex;align-items:center;gap:3px}
+  .model-badge{font-size:8px;background:var(--bg-primary);padding:1px 4px;border-radius:2px;color:var(--text-muted)}
+  .session-item{font-size:10px;padding:5px 7px;background:var(--bg-card);border:1px solid var(--border);border-radius:5px;margin-bottom:3px;cursor:pointer;display:flex;justify-content:space-between}
+  .session-item:hover{border-color:var(--accent-blue)} .session-item.current{border-color:var(--accent-green)}
+  .main{padding:14px;overflow-y:auto;display:flex;flex-direction:column;position:relative}
+  .main h2{font-size:10px;text-transform:uppercase;letter-spacing:1.5px;color:var(--text-muted);margin-bottom:10px;font-weight:600}
+  .collab-map{background:var(--bg-secondary);border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:12px;flex-shrink:0}
+  .collab-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+  .collab-title{font-size:10px;text-transform:uppercase;letter-spacing:1.4px;color:var(--text-muted);font-weight:700}
+  .collab-stage{font-size:10px;color:var(--text-secondary);background:var(--bg-card);border:1px solid var(--border);border-radius:999px;padding:2px 7px}
+  .collab-svg{width:100%;height:156px;display:block}
+  .collab-edge{color:var(--border)}
+  .collab-edge path{stroke:var(--border);stroke-width:2;fill:none}
+  .collab-edge.active path{stroke:var(--accent-blue);filter:drop-shadow(0 0 4px rgba(59,130,246,.45))}
+  .collab-edge.active{color:var(--accent-blue)}
+  .collab-edge text{font-size:8px;fill:var(--text-muted);letter-spacing:.2px;text-anchor:middle}
+  .collab-node rect{fill:var(--bg-card);stroke:var(--border);stroke-width:1.2;rx:7}
+  .collab-node.active rect{stroke:var(--accent-green);filter:drop-shadow(0 0 7px rgba(34,197,94,.24))}
+  .collab-node.thinking rect{stroke:var(--accent-yellow);filter:drop-shadow(0 0 7px rgba(245,158,11,.28))}
+  .collab-node .node-code{font-size:11px;font-weight:800;fill:#fff}
+  .collab-node .node-name{font-size:10px;font-weight:700;fill:var(--text-primary)}
+  .collab-node .node-role{font-size:8px;fill:var(--text-muted)}
+  .collab-node .node-dot{stroke:rgba(255,255,255,.22);stroke-width:1}
+  #messages{flex:1;overflow-y:auto}
+  .msg{display:flex;gap:8px;margin-bottom:10px;padding:10px;border-radius:7px;background:var(--bg-secondary);border:1px solid var(--border);animation:fadeIn .3s}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+  .msg .av{width:28px;height:28px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:10px;color:#fff;font-weight:700;flex-shrink:0}
+  .av.user{background:var(--accent-red)} .av.pm{background:var(--accent-blue)} .av.architect{background:var(--accent-purple)} .av.developer{background:var(--accent-green)} .av.qa{background:var(--accent-yellow)}
+  .msg .ct{flex:1;min-width:0} .msg .mh{display:flex;gap:5px;align-items:baseline;margin-bottom:3px}
+  .msg .mh .nm{font-weight:600;font-size:11px} .msg .mh .tm{font-size:9px;color:var(--text-muted)}
+  .msg .mb{font-size:11px;line-height:1.7;color:var(--text-secondary);white-space:pre-wrap;word-break:break-word}
+  .msg .mb code{background:var(--bg-card);padding:1px 3px;border-radius:2px;font-family:'Cascadia Code','Fira Code',monospace;font-size:10px;color:#7dd3fc}
+  .msg .mb pre{background:var(--bg-card);padding:6px;border-radius:5px;overflow-x:auto;margin:4px 0} .msg .mb pre code{padding:0;background:none}
+  .msg-files{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
+  .msg-files .mf{display:flex;align-items:center;gap:3px;background:var(--bg-card);border:1px solid var(--border);border-radius:3px;padding:2px 5px;font-size:9px}
+  .msg-files .mf img{max-width:150px;max-height:80px;border-radius:2px;cursor:pointer}
+  .copy-btn{background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:11px;padding:1px 3px;border-radius:3px;opacity:0;transition:opacity .2s;margin-left:auto}
+  .msg:hover .copy-btn{opacity:1} .copy-btn:hover{background:var(--bg-card);color:var(--text-primary)} .copy-btn.copied{color:var(--accent-green);opacity:1}
+  .preview-btn{display:inline-flex;background:var(--accent-blue);color:#fff;border:none;border-radius:3px;padding:2px 7px;font-size:9px;font-weight:600;cursor:pointer;margin-top:3px}
+  .preview-btn:hover{opacity:.85}
+  .thinking-box{display:flex;align-items:center;gap:6px;padding:6px 10px;color:var(--text-muted);font-size:10px}
+  .dot-bounce{width:5px;height:5px;border-radius:50%;background:var(--accent-yellow);animation:bounce 1.4s infinite ease-in-out both}
+  .dot-bounce:nth-child(1){animation-delay:-.32s} .dot-bounce:nth-child(2){animation-delay:-.16s}
+  @keyframes bounce{0%,80%,100%{transform:scale(0)}40%{transform:scale(1)}}
+  .empty-state{text-align:center;padding:30px 14px;color:var(--text-muted)} .empty-state .emoji{font-size:36px;margin-bottom:10px} .empty-state p{font-size:12px;line-height:1.6}
+  .paused-overlay{position:absolute;inset:0;background:rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;z-index:10}
+  .paused-overlay span{background:var(--bg-secondary);padding:10px 20px;border-radius:8px;font-size:13px;font-weight:600}
+  .panel{background:var(--bg-secondary);border-left:1px solid var(--border);padding:10px;overflow-y:auto;display:flex;flex-direction:column}
+  .panel-tabs{display:flex;gap:2px;margin-bottom:8px;background:var(--bg-card);border-radius:5px;padding:2px;flex-shrink:0}
+  .panel-tab{flex:1;background:none;border:none;color:var(--text-muted);font-size:9px;font-weight:600;padding:4px;border-radius:4px;cursor:pointer;text-transform:uppercase;letter-spacing:.5px}
+  .panel-tab.active{background:var(--bg-secondary);color:var(--text-primary)}
+  .panel-content{display:none;flex:1;flex-direction:column;overflow-y:auto} .panel-content.active{display:flex}
+  .task{background:var(--bg-card);border:1px solid var(--border);border-radius:5px;padding:7px 8px;margin-bottom:3px;animation:fadeIn .3s}
+  .task .tt{font-weight:600;font-size:10px;margin-bottom:2px} .task .tmeta{display:flex;justify-content:space-between}
+  .task .ta{color:var(--text-secondary);font-size:9px}
+  .badge{font-size:8px;padding:1px 5px;border-radius:2px;font-weight:600;text-transform:uppercase}
+  .badge.todo{background:#333;color:#aaa} .badge.doing{background:#1e3a5f;color:#60a5fa} .badge.done{background:#14532d;color:#4ade80} .badge.blocked{background:#451a03;color:#fb923c}
+  .section-label{font-size:8px;color:var(--text-muted);margin:8px 0 3px;text-transform:uppercase;letter-spacing:1px}
+  .preview-toolbar{display:flex;gap:3px;margin-bottom:5px;flex-shrink:0}
+  .preview-device{background:var(--bg-card);border:1px solid var(--border);border-radius:4px;padding:2px 7px;font-size:9px;color:var(--text-secondary);cursor:pointer}
+  .preview-device.active{background:var(--accent-blue);color:#fff;border-color:var(--accent-blue)}
+  .preview-expand{background:var(--bg-card);border:1px solid var(--border);border-radius:4px;padding:2px 5px;font-size:11px;color:var(--text-secondary);cursor:pointer;margin-left:auto}
+  .preview-frame-wrapper{flex:1;border:1px solid var(--border);border-radius:5px;overflow:hidden;background:#fff;display:none}
+  .preview-frame-wrapper.has-content{display:block} .preview-frame-wrapper.device-tablet{max-width:768px;margin:0 auto} .preview-frame-wrapper.device-mobile{max-width:375px;margin:0 auto}
+  .preview-frame{width:100%;height:100%;border:none}
+  .preview-empty{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--text-muted);font-size:11px;line-height:1.8}
+  .preview-frame-wrapper.has-content+.preview-empty{display:none}
+  .code-toolbar{display:flex;gap:3px;margin-bottom:5px;align-items:center;flex-shrink:0}
+  .code-toolbar select{background:var(--bg-card);border:1px solid var(--border);border-radius:4px;padding:3px 5px;color:var(--text-primary);font-size:10px}
+  .code-run-btn{background:var(--accent-green);color:#fff;border:none;border-radius:4px;padding:3px 10px;font-size:10px;font-weight:600;cursor:pointer}
+  #code-editor{flex:1;background:var(--bg-card);border:1px solid var(--border);border-radius:5px;padding:8px;color:var(--text-primary);font-family:'Cascadia Code','Fira Code',monospace;font-size:10px;line-height:1.6;resize:none;outline:none;tab-size:2}
+  .file-preview{display:flex;gap:4px;flex-wrap:wrap} .file-preview:empty{display:none}
+  .file-chip{display:flex;align-items:center;gap:3px;background:var(--bg-card);border:1px solid var(--border);border-radius:5px;padding:3px 6px;font-size:10px;margin-bottom:4px}
+  .file-chip img{width:24px;height:24px;object-fit:cover;border-radius:2px}
+  .file-chip .fi{width:24px;height:24px;display:flex;align-items:center;justify-content:center;background:var(--border);border-radius:2px;font-size:11px}
+  .file-chip .fn{font-weight:600;max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .file-chip .fr{cursor:pointer;color:var(--text-muted);font-size:13px} .file-chip .fr:hover{color:var(--accent-red)}
+  .attach-btn{background:var(--bg-card);border:1px solid var(--border);border-radius:7px;width:34px;height:34px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text-secondary);font-size:16px;flex-shrink:0}
+  .attach-btn:hover{border-color:var(--accent-blue);color:var(--accent-blue)}
+  .drag-overlay{position:fixed;inset:0;background:rgba(59,130,246,.1);border:3px dashed var(--accent-blue);z-index:100;display:none;align-items:center;justify-content:center;pointer-events:none}
+  .drag-overlay.active{display:flex} .drag-overlay span{font-size:15px;font-weight:600;color:var(--accent-blue);background:var(--bg-secondary);padding:10px 20px;border-radius:8px}
+  .input-area{padding:8px 14px;border-top:1px solid var(--border);background:var(--bg-primary);grid-column:2}
+  .input-area form{display:flex;gap:5px}
+  .input-area input{flex:1;background:var(--bg-card);border:1px solid var(--border);border-radius:7px;padding:8px 12px;color:var(--text-primary);font-size:11px;outline:none}
+  .input-area input:focus{border-color:var(--accent-blue)} .input-area input::placeholder{color:var(--text-muted)}
+  .input-area button[type=submit]{background:var(--accent-blue);color:#fff;border:none;border-radius:7px;padding:8px 14px;font-size:11px;font-weight:600;cursor:pointer}
+  .input-area button:disabled{opacity:.5;cursor:not-allowed}
+  .input-area .hint{font-size:9px;color:var(--text-muted);margin-top:3px}
+  .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:200;display:none;align-items:center;justify-content:center}
+  .modal-overlay.show{display:flex}
+  .modal{background:var(--bg-secondary);border:1px solid var(--border);border-radius:10px;padding:16px;width:360px;max-width:90vw}
+  .modal h3{margin-bottom:10px;font-size:14px}
+  .modal label{display:block;font-size:11px;color:var(--text-secondary);margin:8px 0 3px}
+  .modal input{width:100%;background:var(--bg-card);border:1px solid var(--border);border-radius:5px;padding:6px 8px;color:var(--text-primary);font-size:11px;outline:none}
+  .modal .modal-btns{display:flex;gap:6px;margin-top:12px;justify-content:flex-end}
+  .modal .modal-btns button{padding:5px 14px;border-radius:5px;font-size:11px;cursor:pointer;border:1px solid var(--border);background:var(--bg-card);color:var(--text-primary)}
+  .modal .modal-btns .primary{background:var(--accent-purple);color:#fff;border:none}
+  .modal .result{margin-top:8px;font-size:10px;padding:6px;background:var(--bg-card);border-radius:5px;white-space:pre-wrap;max-height:80px;overflow-y:auto}
+  .light .badge.todo{background:#e9ecef;color:#6c757d} .light .badge.doing{background:#dbeafe;color:#2563eb} .light .badge.done{background:#dcfce7;color:#16a34a}
+</style>
+</head>
+<body>
+<div id="drag-overlay" class="drag-overlay"><span>파일을 여기에 놓으세요</span></div>
+<div class="modal-overlay" id="github-modal"><div class="modal">
+  <h3>GitHub Manager</h3>
+  <div id="gh-status" style="font-size:11px;color:var(--text-muted);margin-bottom:10px"></div>
+  <!-- Tab: 기존 레포 연결 / 새 레포 -->
+  <div style="display:flex;gap:2px;margin-bottom:10px;background:var(--bg-card);border-radius:5px;padding:2px">
+    <button class="panel-tab active" onclick="ghTab(this,'connect')" style="flex:1">기존 레포 연결</button>
+    <button class="panel-tab" onclick="ghTab(this,'new')" style="flex:1">새 레포 만들기</button>
+  </div>
+  <!-- 기존 레포 연결 -->
+  <div id="gh-tab-connect">
+    <label>내 레포 선택</label>
+    <select id="gh-repo-list" style="width:100%;background:var(--bg-card);border:1px solid var(--border);border-radius:6px;padding:8px;color:var(--text-primary);font-size:12px" onchange="selectRepo(this.value)">
+      <option value="">로딩 중...</option>
+    </select>
+    <div style="margin-top:6px;font-size:10px;color:var(--text-muted)">또는 직접 입력:</div>
+    <input id="gh-clone-url" placeholder="https://github.com/user/repo.git" style="margin-top:4px">
+    <button style="background:var(--accent-blue);color:#fff;border:none;border-radius:6px;padding:6px 14px;font-size:11px;cursor:pointer;margin-top:8px;width:100%" onclick="connectRepo()">이 레포에 연결</button>
+  </div>
+  <!-- 새 레포 만들기 -->
+  <div id="gh-tab-new" style="display:none">
+    <label>레포 이름 (비우면 자동 생성)</label>
+    <input id="gh-repo" placeholder="예: my-project">
+    <div style="display:flex;gap:8px;margin-top:8px">
+      <label style="margin:0;display:flex;align-items:center;gap:4px;font-size:11px"><input type="radio" name="gh-visibility" value="public" checked> Public</label>
+      <label style="margin:0;display:flex;align-items:center;gap:4px;font-size:11px"><input type="radio" name="gh-visibility" value="private"> Private</label>
+    </div>
+  </div>
+  <label style="margin-top:10px">Branch</label>
+  <input id="gh-branch" value="main">
+  <label>Commit Message (비우면 자동 생성)</label>
+  <input id="gh-message" placeholder="자동 생성됨">
+  <div id="gh-result" class="result" style="display:none"></div>
+  <div class="modal-btns" style="flex-wrap:wrap">
+    <button onclick="closeGH()">닫기</button>
+    <button style="background:var(--accent-green);color:#fff;border:none" onclick="autoPush()">Push</button>
+    <button style="background:var(--accent-purple);color:#fff;border:none" onclick="createPR()">PR 생성</button>
+    <button style="background:var(--accent-blue);color:#fff;border:none" onclick="mergePR()">PR 머지</button>
+  </div>
+</div></div>
+<div class="app" id="app">
+  <div class="topbar">
+    <h1>AI Army</h1>
+    <select class="mode-select" id="mode-select" onchange="changeMode(this.value)"></select>
+    <span class="status-text" id="cost-info"></span>
+    <div class="controls">
+      <span style="display:flex;align-items:center;gap:3px"><span class="dot green" id="conn-dot"></span><span class="status-text" id="agent-count">0</span></span>
+      <span class="status-text" id="state-text">실행 중</span>
+      <button class="ctrl-btn pause-btn" id="pause-btn" onclick="togglePause()">⏸</button>
+      <button class="ctrl-btn" onclick="newSession()">+ 새 세션</button>
+      <button class="ctrl-btn github" onclick="openGH()">GitHub</button>
+      <button class="ctrl-btn" onclick="document.body.classList.toggle('light')">Theme</button>
+    </div>
+  </div>
+  <div class="sidebar">
+    <h2>Team Members</h2><div id="agent-list"></div>
+    <h2>Sessions</h2><div id="session-list"></div>
+  </div>
+  <div class="main">
+    <div id="paused-ol" class="paused-overlay" style="display:none"><span>⏸ 일시정지 — ▶ 재개</span></div>
+    <section class="collab-map" aria-label="AI agents collaboration map">
+      <div class="collab-head">
+        <span class="collab-title">Collaboration Map</span>
+        <span class="collab-stage" id="collab-stage">대기</span>
+      </div>
+      <svg class="collab-svg" id="collab-svg" viewBox="0 0 720 150" preserveAspectRatio="xMidYMid meet"></svg>
+    </section>
+    <h2>Team Conversation</h2>
+    <div id="messages"><div class="empty-state" id="empty-state"><div class="emoji">🤖</div><p>AI Army에 오신 것을 환영합니다!<br>팀에게 지시해보세요.</p></div></div>
+    <div id="thinking-container"></div>
+  </div>
+  <div class="panel">
+    <div class="panel-tabs"><button class="panel-tab active" onclick="sp('tasks')">Tasks</button><button class="panel-tab" onclick="sp('preview');loadPreview()">Preview</button><button class="panel-tab" onclick="sp('code')">Code</button></div>
+    <div id="panel-tasks" class="panel-content active"><div id="task-board"><p style="color:var(--text-muted);font-size:10px;text-align:center;padding:14px">태스크 없음</p></div></div>
+    <div id="panel-preview" class="panel-content">
+      <div class="preview-toolbar"><button class="preview-device active" onclick="sd(this,'desktop')">Desktop</button><button class="preview-device" onclick="sd(this,'tablet')">Tablet</button><button class="preview-device" onclick="sd(this,'mobile')">Mobile</button><button class="preview-expand" onclick="document.getElementById('app').classList.toggle('preview-wide')">⛶</button><button class="preview-expand" onclick="openPNT()">↗</button></div>
+      <div class="preview-frame-wrapper" id="pw"><iframe id="pi" sandbox="allow-scripts allow-same-origin" class="preview-frame"></iframe></div>
+      <div class="preview-empty" id="pe"><p>미리보기 없음</p></div>
+    </div>
+    <div id="panel-code" class="panel-content">
+      <div class="code-toolbar"><select id="cl"><option value="html">HTML</option><option value="css">CSS</option><option value="js">JS</option></select><button class="code-run-btn" onclick="rc()">Run</button><button class="code-run-btn" onclick="document.getElementById('ce').value=''" style="background:var(--border);color:var(--text-secondary)">Clear</button></div>
+      <textarea id="ce" placeholder="HTML/CSS/JS 입력 후 Run" spellcheck="false"></textarea>
+    </div>
+  </div>
+  <div class="input-area">
+    <div id="fp" class="file-preview"></div>
+    <form onsubmit="send(event)"><button type="button" class="attach-btn" onclick="document.getElementById('fi').click()">+</button><input type="file" id="fi" multiple hidden onchange="hfs(event)"><input type="text" id="ci" placeholder="팀에게 지시하기..." autocomplete="off"><button type="submit" id="sb">전송</button></form>
+    <div class="hint">Enter 전송 · 파일 드래그&드롭</div>
+  </div>
+</div>
+<script>
+const AM={user:{av:"U",c:"user"},pm:{av:"PM",c:"pm"},architect:{av:"AR",c:"architect"},developer:{av:"DV",c:"developer"},qa:{av:"QA",c:"qa"}};
+let ws,agents={},tasks=[],busy=false,pf=[],sid=null,paused=false,modes={},pcode="",collab=null;
+let msgOffset=0,hasMore=false,loadingMore=false,totalMsgs=0;
+function esc(v){return String(v??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]))}
+function connect(){const p=location.protocol==="https:"?"wss:":"ws:";const urlSid=new URLSearchParams(location.search).get("session")||"";ws=new WebSocket(`${p}//${location.host}/ws?session=${urlSid}`);ws.onopen=()=>{document.getElementById("conn-dot").className="dot green";busy=false;uu()};ws.onerror=()=>{document.getElementById("conn-dot").className="dot gray";busy=false;uu()};ws.onclose=()=>{document.getElementById("conn-dot").className="dot gray";busy=false;uu();setTimeout(connect,2000)};ws.onmessage=e=>handle(JSON.parse(e.data))}
+function handle(ev){switch(ev.type){case"init":case"session_changed":loadState(ev.payload);break;case"message_complete":ht();addMsg(ev.payload);busy=false;uu();if(ev.payload.content&&ev.payload.content.includes("파일 저장됨"))loadPreview();break;case"agent_status":agents[ev.payload.id]=ev.payload;ra();renderCollab();if(ev.payload.status==="thinking")st(ev.payload.id);break;case"task_update":const i=tasks.findIndex(t=>t.id===ev.payload.id);i>=0?tasks[i]=ev.payload:tasks.push(ev.payload);rt();break;case"mode_changed":if(ev.payload.mode)document.getElementById("mode-select").value=ev.payload.mode;break;case"session_state":paused=ev.payload.state==="paused";up();break;case"work_complete":busy=false;uu();loadPreview();renderCollab();notifyDone(ev.payload.message);break;case"agent_error":notifyError(ev.payload);break}}
+function loadState(s){sid=s.session_id;paused=s.paused||false;collab=s.collaboration||defaultCollab();totalMsgs=s.total_messages||0;msgOffset=(s.messages||[]).length;hasMore=totalMsgs>msgOffset;if(s.modes){modes=s.modes;const sel=document.getElementById("mode-select");const cv=sel.value;sel.innerHTML=Object.entries(modes).map(([k,v])=>`<option value="${k}">${v.label} — ${v.cost_per_turn}</option>`).join("");if(cv&&modes[cv])sel.value=cv}if(s.mode)document.getElementById("mode-select").value=s.mode;agents={};(s.agents||[]).forEach(a=>agents[a.id]=a);ra();renderCollab();const mc=document.getElementById("messages");mc.innerHTML="";if(hasMore)mc.innerHTML='<div id="load-more" style="text-align:center;padding:10px"><button onclick="loadOlder()" style="background:var(--bg-card);border:1px solid var(--border);border-radius:6px;padding:5px 14px;color:var(--text-muted);font-size:11px;cursor:pointer">이전 대화 더 보기 ('+totalMsgs+'개 중 '+msgOffset+'개 표시)</button></div>';if(!(s.messages||[]).length)mc.innerHTML='<div class="empty-state" id="empty-state"><div class="emoji">🤖</div><p>AI Army에 오신 것을 환영합니다!</p></div>';else(s.messages||[]).forEach(m=>addMsg(m,false));tasks=s.tasks||[];rt();busy=false;up();uu();ls();loadPreview()}
+async function loadOlder(){if(loadingMore||!hasMore)return;loadingMore=true;try{const r=await fetch(`/api/messages?offset=${msgOffset}&limit=50`);const d=await r.json();const mc=document.getElementById("messages");const scrollH=mc.scrollHeight;const lm=document.getElementById("load-more");d.messages.forEach(m=>{const el=document.createElement("div");el.className="msg";el.style.animation="none";const meta=AM[m.from_agent]||{av:"?",c:""},ad=agents[m.from_agent],nm=ad?ad.name:m.from_agent==="user"?"You":m.from_agent;const t=new Date(m.timestamp).toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"}),b=fc(m.content);el.innerHTML=`<div class="av ${meta.c}">${meta.av}</div><div class="ct"><div class="mh"><span class="nm">${nm}</span><span class="tm">${t}</span></div><div class="mb">${b}</div></div>`;if(lm&&lm.nextSibling)mc.insertBefore(el,lm.nextSibling);else if(lm)lm.after(el)});msgOffset+=d.messages.length;hasMore=d.has_more;if(!hasMore&&lm)lm.remove();else if(lm)lm.innerHTML='<button onclick="loadOlder()" style="background:var(--bg-card);border:1px solid var(--border);border-radius:6px;padding:5px 14px;color:var(--text-muted);font-size:11px;cursor:pointer">이전 대화 더 보기 ('+totalMsgs+'개 중 '+msgOffset+'개 표시)</button>';mc.scrollTop=mc.scrollHeight-scrollH}catch(e){}loadingMore=false}
+function addMsg(m,anim=true){const e=document.getElementById("empty-state");if(e)e.remove();const c=document.getElementById("messages"),meta=AM[m.from_agent]||{av:"?",c:""},ad=agents[m.from_agent],nm=ad?ad.name:m.from_agent==="user"?"You":m.from_agent,el=document.createElement("div");el.className="msg";if(!anim)el.style.animation="none";const t=new Date(m.timestamp).toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"}),b=fc(m.content);let fh="";if(m.files&&m.files.length){fh='<div class="msg-files">'+m.files.map(f=>(f.preview||(f.type||"").startsWith("image/"))?`<div class="mf"><img src="${f.preview||''}" onclick="window.open(this.src)"></div>`:`<div class="mf">${gfi(f.type||"")} ${f.name}</div>`).join("")+"</div>"}el.innerHTML=`<div class="av ${meta.c}">${meta.av}</div><div class="ct"><div class="mh"><span class="nm">${nm}</span><span class="tm">${t}</span><button class="copy-btn" onclick="copyMsg(this)" title="복사">📋</button></div><div class="mb">${b}</div>${fh}</div>`;el.dataset.raw=m.content;c.appendChild(el);c.scrollTop=c.scrollHeight}
+function fc(t){let bl=[];window._cb=bl;t=t.replace(/```(\w*)\n([\s\S]*?)```/g,(_,l,code)=>{const i=bl.length,pv=!l||l==="html"||l==="htm";bl.push({l,code,pv});const pb=pv?`<button class="preview-btn" onclick="pcb(${i})">미리보기</button>`:"";return`<pre><code>${code.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}</code></pre>${pb}`});t=t.replace(/`([^`]+)`/g,"<code>$1</code>");t=t.replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>");return t}
+function st(id){const a=agents[id];document.getElementById("thinking-container").innerHTML=`<div class="thinking-box"><div class="dot-bounce"></div><div class="dot-bounce"></div><div class="dot-bounce"></div><span>${a?a.name:id} thinking...</span></div>`}
+function ht(){document.getElementById("thinking-container").innerHTML=""}
+function ra(){const c=document.getElementById("agent-list");c.innerHTML="";for(const[id,a]of Object.entries(agents)){const m=AM[id]||{av:"?",c:""},sc=a.status==="thinking"?"thinking":a.status==="active"?"active":"",dc=a.status==="thinking"?"yellow":a.status==="active"?"green":"gray",stx=a.status==="thinking"?"생각 중...":a.status==="active"?"활성":"대기",ml=(a.model||"").replace("claude-","").replace("-20251001","").split("-").slice(0,2).join(" ");c.innerHTML+=`<div class="agent-card ${sc}"><div class="ah"><div class="aa ${id}">${m.av}</div><div><div class="an">${a.name}</div><div class="ar">${a.role}</div></div></div><div class="am"><div class="as"><span class="dot ${dc}"></span>${stx}</div><span class="model-badge">${ml}</span></div></div>`}const ac=Object.values(agents).filter(a=>a.status!=="idle").length;document.getElementById("agent-count").textContent=`${ac}/${Object.keys(agents).length}`}
+function defaultCollab(){return{nodes:[{id:"user",label:"User",role:"Direction"},{id:"pm",label:"PM",role:"Plan"},{id:"architect",label:"Architect",role:"Design"},{id:"developer",label:"Developer",role:"Build"},{id:"qa",label:"QA",role:"Verify"}],edges:[{from:"user",to:"pm",label:"brief"},{from:"pm",to:"architect",label:"scope"},{from:"architect",to:"developer",label:"spec"},{from:"developer",to:"qa",label:"review"},{from:"qa",to:"developer",label:"fix loop"},{from:"qa",to:"pm",label:"sign-off"}]}}
+function renderCollab(){
+  const svg=document.getElementById("collab-svg"); if(!svg)return;
+  const data=collab||defaultCollab();
+  const pos={user:[54,76],pm:[184,76],architect:[324,42],developer:[466,76],qa:[604,76]};
+  const active=Object.values(agents).find(a=>a.status==="thinking")||Object.values(agents).find(a=>a.status==="active");
+  const activeId=active?active.id:"";
+  const stage=document.getElementById("collab-stage");
+  if(stage)stage.textContent=active?`${active.name} · ${active.status==="thinking"?"생각 중":"협업 중"}`:"대기";
+  let html='<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="currentColor"></path></marker></defs>';
+  for(const e of data.edges||[]){
+    const a=pos[e.from],b=pos[e.to]; if(!a||!b)continue;
+    const edgeActive=activeId&&(e.from===activeId||e.to===activeId);
+    const cls=`collab-edge ${edgeActive?"active":""}`;
+    if(e.from==="qa"&&e.to==="developer"){
+      html+=`<g class="${cls}"><path d="M${a[0]-46},${a[1]+30} C560,136 510,136 ${b[0]+44},${b[1]+30}" marker-end="url(#arrow)"/><text x="532" y="142">${esc(e.label)}</text></g>`;
+    }else if(e.from==="qa"&&e.to==="pm"){
+      html+=`<g class="${cls}"><path d="M${a[0]},${a[1]-36} C520,4 280,4 ${b[0]},${b[1]-36}" marker-end="url(#arrow)"/><text x="394" y="10">${esc(e.label)}</text></g>`;
+    }else{
+      const midX=(a[0]+b[0])/2,midY=(a[1]+b[1])/2+(a[1]===b[1]?-11:13);
+      html+=`<g class="${cls}"><path d="M${a[0]+48},${a[1]} L${b[0]-48},${b[1]}" marker-end="url(#arrow)"/><text x="${midX}" y="${midY}">${esc(e.label)}</text></g>`;
+    }
+  }
+  for(const n of data.nodes||[]){
+    const p=pos[n.id]; if(!p)continue;
+    const a=agents[n.id]||{};
+    const status=a.status||"idle";
+    const cls=`collab-node ${status==="thinking"?"thinking":status==="active"?"active":""}`;
+    const meta=AM[n.id]||{av:n.label.slice(0,2).toUpperCase(),c:n.id};
+    const name=n.id==="user"?n.label:displayAgentName(a.name||n.label);
+    const role=n.id==="user"?n.role:displayAgentRole(a.role||n.role);
+    html+=`<g class="${cls}" transform="translate(${p[0]-52},${p[1]-26})"><rect width="104" height="54"/><circle class="node-dot" cx="18" cy="18" r="13" fill="${nodeColor(n.id)}"/><text class="node-code" x="18" y="22" text-anchor="middle">${esc(meta.av)}</text><text class="node-name" x="38" y="19">${esc(shortText(name,14))}</text><text class="node-role" x="38" y="35">${esc(shortText(role,16))}</text></g>`;
+  }
+  svg.innerHTML=html;
+}
+function nodeColor(id){return id==="pm"?"#3b82f6":id==="architect"?"#8b5cf6":id==="developer"?"#22c55e":id==="qa"?"#f59e0b":"#ef4444"}
+function displayAgentName(text){return String(text||"").replace(/\s+Agent$/,"")}
+function displayAgentRole(text){return String(text||"").replace("Full-Stack Developer","Full-Stack Dev").replace("Quality Assurance","QA Review")}
+function shortText(text,max){text=String(text||"");return text.length>max?text.slice(0,max-1)+"…":text}
+function rt(){const c=document.getElementById("task-board");if(!tasks.length){c.innerHTML='<p style="color:var(--text-muted);font-size:10px;text-align:center;padding:14px">태스크 없음</p>';return}const di=tasks.filter(t=>t.status==="doing"),td=tasks.filter(t=>t.status==="todo"),dn=tasks.filter(t=>t.status==="done");let h="";if(di.length){h+='<div class="section-label">In Progress</div>';di.forEach(t=>h+=th(t))}if(td.length){h+='<div class="section-label">To Do</div>';td.forEach(t=>h+=th(t))}if(dn.length){h+='<div class="section-label">Done</div>';dn.forEach(t=>h+=th(t))}c.innerHTML=h}
+function th(t){const a=agents[t.assignee],n=a?a.name:t.assignee;return`<div class="task"><div class="tt">${t.title}</div><div class="tmeta"><span class="ta">${n}</span><span class="badge ${t.status}">${t.status}</span></div></div>`}
+function togglePause(){ws.send(JSON.stringify({type:paused?"resume":"pause"}));paused=!paused;up()}
+function up(){document.getElementById("pause-btn").textContent=paused?"▶":"⏸";document.getElementById("paused-ol").style.display=paused?"flex":"none";document.getElementById("state-text").textContent=paused?"일시정지":"실행 중";if(!paused){busy=false;uu()}}
+function changeMode(m){ws.send(JSON.stringify({type:"change_mode",payload:{mode:m}}))}
+function newSession(){ws.send(JSON.stringify({type:"new_session",payload:{mode:document.getElementById("mode-select").value}}))}
+async function ls(){try{const r=await fetch("/api/sessions"),ss=await r.json(),c=document.getElementById("session-list");c.innerHTML=ss.map(s=>{const ic=s.id===sid,si=s.state==="running"?"🟢":s.state==="paused"?"⏸":"⏹",d=new Date(s.created_at||s.updated_at).toLocaleDateString("ko-KR",{month:"short",day:"numeric"});return`<div class="session-item ${ic?"current":""}"><span onclick="loadS('${s.id}')" ondblclick="event.stopPropagation();renS('${s.id}','${(s.name||s.id).replace(/'/g,"\\'")}')" style="cursor:pointer;flex:1" title="더블클릭으로 이름 편집">${si} ${s.name||s.id}</span><span style="display:flex;align-items:center;gap:3px"><span style="font-size:8px;color:var(--text-muted)">${s.mode}·${d}</span><span style="cursor:pointer;color:var(--text-muted);font-size:10px" onclick="event.stopPropagation();window.open('/?session=${s.id}')" title="새 탭에서 열기">↗</span><span style="cursor:pointer;color:var(--text-muted);font-size:10px" onclick="event.stopPropagation();renS('${s.id}','${(s.name||s.id).replace(/'/g,"\\'")}')" title="이름 편집">✏</span><span style="cursor:pointer;color:var(--text-muted);font-size:12px" onclick="event.stopPropagation();delS('${s.id}')" title="삭제">&times;</span></span></div>`}).join("")}catch(e){}}
+async function delS(id){if(!confirm("이 세션을 삭제할까요?"))return;await fetch("/api/sessions/delete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({session_id:id})});ls()}
+async function renS(id,cur){const name=prompt("세션 이름:",cur);if(name===null||name===cur)return;await fetch("/api/sessions/rename",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({session_id:id,name})});ls()}
+function loadS(id){ws.send(JSON.stringify({type:"load_session",payload:{session_id:id}}))}
+async function openGH(){
+  document.getElementById("github-modal").classList.add("show");
+  const st=document.getElementById("gh-status");st.textContent="연결 확인 중...";
+  try{const r=await fetch("/api/github/status");const s=await r.json();
+    if(s.connected){
+      st.innerHTML=`✅ 연결됨: <strong>${s.user.login}</strong> | ${s.git.is_repo?(s.git.remote?"레포: "+s.git.remote.replace(/https?:\/\/[^@]+@/,"https://"):"로컬 git만")+" (변경: "+s.git.changes+"개)":"레포 없음"}`;
+      if(s.git.branch)document.getElementById("gh-branch").value=s.git.branch;
+    }else{st.innerHTML=`❌ 연결 안 됨: ${s.error||".env에 GITHUB_TOKEN 필요"}`}
+  }catch(e){st.textContent="❌ 서버 연결 실패"}
+  // Load repo list
+  try{const r=await fetch("/api/github/repos");const repos=await r.json();
+    const sel=document.getElementById("gh-repo-list");
+    sel.innerHTML='<option value="">-- 레포 선택 --</option>'+repos.map(r=>`<option value="${r.full_name}">${r.private?"🔒":"🌐"} ${r.name}</option>`).join("");
+  }catch(e){}
+}
+function ghTab(btn,tab){
+  btn.parentElement.querySelectorAll(".panel-tab").forEach(t=>t.classList.remove("active"));btn.classList.add("active");
+  document.getElementById("gh-tab-connect").style.display=tab==="connect"?"block":"none";
+  document.getElementById("gh-tab-new").style.display=tab==="new"?"block":"none";
+}
+function selectRepo(fullName){
+  if(fullName)document.getElementById("gh-clone-url").value=`https://github.com/${fullName}.git`;
+}
+async function connectRepo(){
+  const url=document.getElementById("gh-clone-url").value.trim();if(!url)return alert("레포 URL을 입력하세요");
+  ghRes("🔄 레포 연결 중...");
+  try{const r=await fetch("/api/github/connect",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({clone_url:url,branch:document.getElementById("gh-branch").value})});
+    const d=await r.json();ghRes(d.success?`✅ 연결 완료!\n${d.steps.join("\n")}`:`❌ 실패\n${d.error}\n${(d.steps||[]).join("\n")}`)
+  }catch(e){ghRes("❌ "+e.message)}
+}
+function closeGH(){document.getElementById("github-modal").classList.remove("show")}
+function ghRes(text){const r=document.getElementById("gh-result");r.style.display="block";r.textContent=text}
+async function autoPush(){
+  ghRes("🔄 Auto Push 중...");
+  const priv=document.querySelector('input[name="gh-visibility"]:checked').value==="private";
+  try{const r=await fetch("/api/github/auto-push",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({repo_name:document.getElementById("gh-repo").value,private:priv,branch:document.getElementById("gh-branch").value,message:document.getElementById("gh-message").value})});
+    const d=await r.json();ghRes(d.success?`✅ Push 성공!\n${d.url}\n\n${d.steps.join("\n")}`:`❌ 실패\n${d.error}\n\n${(d.steps||[]).join("\n")}`)
+  }catch(e){ghRes("❌ "+e.message)}
+}
+async function createPR(){
+  const branch=prompt("PR 브랜치 이름:","feature/update");if(!branch)return;
+  const title=prompt("PR 제목:","AI Army update");if(!title)return;
+  ghRes("🔄 PR 생성 중...");
+  try{const r=await fetch("/api/github/pr",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({branch_name:branch,title:title,base:document.getElementById("gh-branch").value})});
+    const d=await r.json();ghRes(d.success?`✅ PR 생성!\n${d.pr_url}\n\n${d.steps.join("\n")}`:`❌ 실패\n${d.error}`)
+  }catch(e){ghRes("❌ "+e.message)}
+}
+async function mergePR(){
+  const num=prompt("머지할 PR 번호:");if(!num)return;
+  ghRes("🔄 머지 중...");
+  try{const r=await fetch("/api/github/merge",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pr_number:parseInt(num)})});
+    const d=await r.json();ghRes(d.success?`✅ ${d.message}`:`❌ ${d.error}`)
+  }catch(e){ghRes("❌ "+e.message)}
+}
+function sp(n){document.querySelectorAll(".panel-tab").forEach((t,i)=>t.classList.toggle("active",["tasks","preview","code"][i]===n));["tasks","preview","code"].forEach(x=>document.getElementById(`panel-${x}`).classList.toggle("active",x===n))}
+function lp(html){pcode=html;document.getElementById("pi").srcdoc=html;document.getElementById("pw").classList.add("has-content");const e=document.getElementById("pe");if(e)e.style.display="none";sp("preview")}
+function pcb(i){const b=window._cb[i];if(b){document.getElementById("ce").value=b.code;lp(b.code)}}
+function sd(btn,d){document.querySelectorAll(".preview-device").forEach(b=>b.classList.remove("active"));btn.classList.add("active");const w=document.getElementById("pw");w.className="preview-frame-wrapper has-content";if(d!=="desktop")w.classList.add(`device-${d}`)}
+function openPNT(){if(!pcode)return;const w=window.open("","_blank");w.document.write(pcode);w.document.close()}
+async function loadPreview(){try{const r=await fetch("/api/preview");const d=await r.json();if(d.html){lp(d.html)}}catch(e){}}
+function rc(){const code=document.getElementById("ce").value,lang=document.getElementById("cl").value;let h=code;if(lang==="css")h=`<!DOCTYPE html><html><head><style>${code}</style></head><body><p>CSS applied</p></body></html>`;else if(lang==="js")h=`<!DOCTYPE html><html><body><pre id="out"></pre><script>${code}<\/script></body></html>`;lp(h)}
+function hfs(e){Array.from(e.target.files).forEach(f=>apf(f));e.target.value=""}
+function apf(file){const id=Math.random().toString(36).slice(2,10),en={id,file,name:file.name,size:file.size,type:file.type,preview:null};if(file.type.startsWith("image/")){const r=new FileReader();r.onload=e=>{en.preview=e.target.result;rfp()};r.readAsDataURL(file)}pf.push(en);rfp()}
+function rpf(id){pf=pf.filter(f=>f.id!==id);rfp()}
+function rfp(){const c=document.getElementById("fp");if(!pf.length){c.innerHTML="";return}c.innerHTML=pf.map(f=>{const sz=f.size<1024?f.size+"B":f.size<1048576?(f.size/1024).toFixed(1)+"KB":(f.size/1048576).toFixed(1)+"MB";const pv=f.preview?`<img src="${f.preview}">`:`<div class="fi">${gfi(f.type)}</div>`;return`<div class="file-chip">${pv}<span class="fn">${f.name}</span><span style="color:var(--text-muted);font-size:8px">${sz}</span><span class="fr" onclick="rpf('${f.id}')">&times;</span></div>`}).join("")}
+function gfi(t){return t.startsWith("image/")?"🖼":t.includes("pdf")?"📄":"📎"}
+document.addEventListener("dragover",e=>{e.preventDefault();document.getElementById("drag-overlay").classList.add("active")});
+document.addEventListener("dragleave",e=>{if(!e.relatedTarget)document.getElementById("drag-overlay").classList.remove("active")});
+document.addEventListener("drop",e=>{e.preventDefault();document.getElementById("drag-overlay").classList.remove("active");Array.from(e.dataTransfer.files).forEach(f=>apf(f))});
+async function send(e){e.preventDefault();const inp=document.getElementById("ci"),text=inp.value.trim();if((!text&&!pf.length)||!ws||ws.readyState!==1||paused)return;busy=true;uu();let up=[];if(pf.length){try{const fd=new FormData();pf.forEach(f=>fd.append("files",f.file));const r=await fetch("/api/upload",{method:"POST",body:fd});up=await r.json();pf=[];rfp()}catch(e){console.error("Upload failed:",e);pf=[];rfp()}}ws.send(JSON.stringify({type:"user_command",payload:{content:text,files:up}}));inp.value="";setTimeout(()=>{if(busy){busy=false;uu()}},60000)}
+function uu(){document.getElementById("sb").disabled=busy||paused}
+function copyMsg(btn){const raw=btn.closest(".msg").dataset.raw;navigator.clipboard.writeText(raw).then(()=>{btn.textContent="✅";btn.classList.add("copied");setTimeout(()=>{btn.textContent="📋";btn.classList.remove("copied")},1500)})}
+document.getElementById("ce").addEventListener("keydown",e=>{if(e.key==="Tab"){e.preventDefault();const s=e.target.selectionStart;e.target.value=e.target.value.substring(0,s)+"  "+e.target.value.substring(e.target.selectionEnd);e.target.selectionStart=e.target.selectionEnd=s+2}});
+// ─── Notifications ───
+function notifyDone(msg){
+  try{const ctx=new AudioContext(),o=ctx.createOscillator(),g=ctx.createGain();o.connect(g);g.connect(ctx.destination);o.frequency.value=800;g.gain.value=0.3;o.start();o.frequency.linearRampToValueAtTime(1200,ctx.currentTime+0.1);g.gain.linearRampToValueAtTime(0,ctx.currentTime+0.3);setTimeout(()=>o.stop(),300)}catch(e){}
+  if(Notification.permission==="granted"){new Notification("AI Army",{body:msg||"작업 완료!"})}
+  else if(Notification.permission!=="denied"){Notification.requestPermission().then(p=>{if(p==="granted")new Notification("AI Army",{body:msg})})}
+  let orig=document.title,flash=true;const iv=setInterval(()=>{document.title=flash?"✅ 작업 완료!":orig;flash=!flash},500);setTimeout(()=>{clearInterval(iv);document.title=orig},5000);
+}
+function notifyError(data){
+  const a=agents[data.agent_id];const name=a?a.name:data.agent_id;
+  addMsg({from_agent:"system",content:"⏳ "+name+": "+data.error,timestamp:new Date().toISOString(),files:[]},true);
+}
+if("Notification"in window&&Notification.permission==="default")Notification.requestPermission();
+connect();
+</script>
+</body>
+</html>

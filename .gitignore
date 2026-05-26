@@ -1,0 +1,14 @@
+.env
+__pycache__/
+data/
+uploads/
+workspace/
+*.pyc
+.claude/
+.DS_Store
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Ouroboros workspace
+.ouroboros/

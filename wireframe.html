@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Army — Dashboard Wireframe</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, sans-serif; background: #0a0a0f; color: #e0e0e0; }
+  .app { display: grid; grid-template-columns: 260px 1fr 320px; grid-template-rows: 56px 1fr 60px; height: 100vh; }
+  .topbar { grid-column: 1/-1; background: #111118; border-bottom: 1px solid #222; display: flex; align-items: center; padding: 0 20px; gap: 16px; }
+  .topbar h1 { font-size: 18px; font-weight: 700; color: #fff; }
+  .topbar .status { margin-left: auto; display: flex; gap: 12px; align-items: center; font-size: 13px; color: #888; }
+  .topbar .dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; display: inline-block; }
+  .sidebar { background: #111118; border-right: 1px solid #222; padding: 16px; overflow-y: auto; }
+  .sidebar h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: #666; margin-bottom: 12px; }
+  .agent-card { background: #1a1a24; border: 1px solid #2a2a35; border-radius: 8px; padding: 12px; margin-bottom: 8px; }
+  .agent-card .name { font-weight: 600; font-size: 14px; margin-bottom: 4px; }
+  .agent-card .role { font-size: 12px; color: #888; }
+  .agent-card .status-line { font-size: 11px; color: #22c55e; margin-top: 6px; }
+  .agent-card .status-line.thinking { color: #f59e0b; }
+  .agent-card .status-line.idle { color: #666; }
+  .main { padding: 20px; overflow-y: auto; }
+  .main h2 { font-size: 14px; color: #888; margin-bottom: 16px; border-bottom: 1px solid #222; padding-bottom: 8px; }
+  .msg { display: flex; gap: 12px; margin-bottom: 16px; padding: 12px; border-radius: 8px; background: #111118; border: 1px solid #1a1a24; }
+  .msg .avatar { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+  .msg .avatar.pm { background: #3b82f6; }
+  .msg .avatar.dev { background: #22c55e; }
+  .msg .avatar.qa { background: #f59e0b; }
+  .msg .avatar.arch { background: #8b5cf6; }
+  .msg .content { flex: 1; }
+  .msg .content .header { display: flex; gap: 8px; align-items: baseline; margin-bottom: 4px; }
+  .msg .content .header .name { font-weight: 600; font-size: 13px; }
+  .msg .content .header .time { font-size: 11px; color: #666; }
+  .msg .content .header .tag { font-size: 10px; padding: 1px 6px; border-radius: 4px; background: #222; color: #aaa; }
+  .msg .content .body { font-size: 13px; line-height: 1.6; color: #ccc; }
+  .msg .content .body code { background: #1a1a24; padding: 1px 4px; border-radius: 3px; font-size: 12px; color: #7dd3fc; }
+  .panel { background: #111118; border-left: 1px solid #222; padding: 16px; overflow-y: auto; }
+  .panel h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: #666; margin-bottom: 12px; }
+  .task { background: #1a1a24; border: 1px solid #2a2a35; border-radius: 6px; padding: 10px; margin-bottom: 6px; font-size: 12px; }
+  .task .task-title { font-weight: 600; margin-bottom: 4px; }
+  .task .task-assignee { color: #888; font-size: 11px; }
+  .task .task-status { font-size: 10px; margin-top: 4px; padding: 2px 6px; border-radius: 3px; display: inline-block; }
+  .task .task-status.doing { background: #1e3a5f; color: #60a5fa; }
+  .task .task-status.done { background: #14532d; color: #4ade80; }
+  .task .task-status.todo { background: #333; color: #aaa; }
+  .section-divider { font-size: 11px; color: #555; margin: 16px 0 8px; text-transform: uppercase; letter-spacing: 1px; }
+  .input-area { padding: 12px 20px; border-top: 1px solid #222; background: #0d0d14; grid-column: 2; display: flex; flex-direction: column; justify-content: center; }
+  .input-area input { width: 100%; background: #1a1a24; border: 1px solid #333; border-radius: 8px; padding: 10px 14px; color: #e0e0e0; font-size: 13px; outline: none; }
+  .input-area input::placeholder { color: #555; }
+  .input-area .hint { font-size: 11px; color: #444; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <h1>AI Army</h1>
+    <span style="color:#666; font-size:13px;">Project: PLC AI Copilot</span>
+    <div class="status">
+      <span><span class="dot"></span> 5 agents active</span>
+      <span>Task 3/7</span>
+    </div>
+  </div>
+  <div class="sidebar">
+    <h2>Team Members</h2>
+    <div class="agent-card"><div class="name">PM Agent</div><div class="role">Project Manager</div><div class="status-line">요구사항 정리 중</div></div>
+    <div class="agent-card"><div class="name">Architect Agent</div><div class="role">System Architect</div><div class="status-line">아키텍처 설계 완료</div></div>
+    <div class="agent-card"><div class="name">Developer Agent</div><div class="role">Full-Stack Developer</div><div class="status-line thinking">코드 작성 중...</div></div>
+    <div class="agent-card"><div class="name">QA Agent</div><div class="role">Quality Assurance</div><div class="status-line idle">대기 중</div></div>
+    <div class="agent-card"><div class="name">Designer Agent</div><div class="role">UI/UX Designer</div><div class="status-line idle">대기 중</div></div>
+  </div>
+  <div class="main">
+    <h2>Team Conversation — Live</h2>
+    <div class="msg"><div class="avatar pm">PM</div><div class="content"><div class="header"><span class="name">PM Agent</span><span class="tag">기획</span><span class="time">2분 전</span></div><div class="body">팀, 새 태스크입니다. PLC AI Copilot에 전기 회로도 편집 기능 추가. 주요 요구사항: 1) IEC 61131-3 심볼 라이브러리, 2) 드래그&드롭 배치, 3) 미쓰비시 MELSEC I/O 매핑. @Architect 아키텍처 제안 부탁합니다.</div></div></div>
+    <div class="msg"><div class="avatar arch">AR</div><div class="content"><div class="header"><span class="name">Architect Agent</span><span class="tag">설계</span><span class="time">1분 전</span></div><div class="body">분석 완료. Canvas 기반 렌더링 + SVG 심볼 시스템 제안. 데이터 모델: <code>CircuitNode</code>, <code>Wire</code>, <code>IOMapping</code>. React Flow 활용하면 빠르게 구현 가능. @Developer 구조 공유합니다.</div></div></div>
+    <div class="msg"><div class="avatar dev">DV</div><div class="content"><div class="header"><span class="name">Developer Agent</span><span class="tag">구현</span><span class="time">30초 전</span></div><div class="body">아키텍처 받았습니다. <code>CircuitEditor</code> 컴포넌트 작성 시작. 심볼 팔레트부터 → 캔버스 렌더링 순서로. @QA 테스트 케이스 미리 준비해 주세요.</div></div></div>
+    <div class="msg"><div class="avatar qa">QA</div><div class="content"><div class="header"><span class="name">QA Agent</span><span class="tag">테스트</span><span class="time">지금</span></div><div class="body">테스트 계획 수립 중. 1) 심볼 드래그&드롭, 2) 와이어 연결 유효성, 3) MELSEC I/O 매핑 정확도, 4) 저장/불러오기. @Developer 준비되면 알려주세요.</div></div></div>
+  </div>
+  <div class="panel">
+    <h2>Task Board</h2>
+    <div class="section-divider">In Progress</div>
+    <div class="task"><div class="task-title">요구사항 문서 작성</div><div class="task-assignee">PM Agent</div><div class="task-status doing">진행 중</div></div>
+    <div class="task"><div class="task-title">CircuitEditor 컴포넌트</div><div class="task-assignee">Developer Agent</div><div class="task-status doing">코딩 중</div></div>
+    <div class="task"><div class="task-title">테스트 케이스 작성</div><div class="task-assignee">QA Agent</div><div class="task-status doing">계획 중</div></div>
+    <div class="section-divider">Done</div>
+    <div class="task"><div class="task-title">아키텍처 설계</div><div class="task-assignee">Architect Agent</div><div class="task-status done">완료</div></div>
+    <div class="task"><div class="task-title">기술 스택 선정</div><div class="task-assignee">Architect Agent</div><div class="task-status done">완료</div></div>
+    <div class="section-divider">To Do</div>
+    <div class="task"><div class="task-title">UI 디자인 시안</div><div class="task-assignee">Designer Agent</div><div class="task-status todo">대기</div></div>
+  </div>
+  <div class="input-area">
+    <input type="text" placeholder="팀에게 지시하기... (예: '회로도에 자동 배선 기능도 추가해줘')">
+    <div class="hint">Enter로 전송 · AI 팀이 자동으로 태스크를 분배합니다</div>
+  </div>
+</div>
+</body>
+</html>
